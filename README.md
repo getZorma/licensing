@@ -5,7 +5,9 @@
 Lizenzsystem für Websoftware: ein Server mit Admin-Oberfläche und Clients für PHP und Node.js/Next.js.
 
 - **Instanz-Lizenz:** schaltet das Produkt vollständig frei, gebunden an IP, Domain und Installationspfad.
-- **Scope-Lizenz:** genauso, dazu Grenzwerte wie »Maximale Kunden«. Welche es gibt, legst du pro Produkt fest.
+- **Scope-Lizenz:** genauso, dazu Grenzwerte wie »Maximale Kunden«. Welche es gibt, legst du am Produkt fest.
+
+Die Lizenzart gehört zum Produkt und gilt für alle seine Lizenzen.
 
 Die erste erfolgreiche Prüfung bindet die Lizenz an die Instanz. Für einen Umzug löst du die Bindung in der Oberfläche. Die IP-Prüfung lässt sich pro Lizenz abschalten.
 

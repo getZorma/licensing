@@ -7,6 +7,7 @@ type Html = ReturnType<typeof html>
 const time = (seconds: number) =>
   new Date(seconds * 1000).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' })
 const date = (iso: string) => iso.split('-').reverse().join('.')
+const TYPES = { instance: 'Instanz', scope: 'Scope' }
 const REASONS: Record<string, string> = { ip: 'IP', domain: 'Domain', path: 'Pfad' }
 
 function layout(title: string, user: string | null, body: Html) {
@@ -59,7 +60,7 @@ export const licenseList = (user: string, licenses: License[], products: Product
     <tbody>${licenses.map((l) => html`<tr>
       <td><a href="/licenses/${l.id}">${l.customer}</a></td>
       <td>${l.product.name}</td>
-      <td>${l.type === 'scope' ? 'Scope' : 'Instanz'}</td>
+      <td>${TYPES[l.product.type]}</td>
       <td>${badge(l, now)}${l.last_reject && html` <span class="badge bad">Abgewiesen</span>`}</td>
       <td>${l.expires_on ? date(l.expires_on) : 'unbefristet'}</td>
       <td>${l.domain ?? '–'}</td>
@@ -69,19 +70,14 @@ export const licenseList = (user: string, licenses: License[], products: Product
 
 const licenseFields = (product: Product, l?: License) => html`
   <label>Kunde <input name="customer" required maxlength="200" value="${l?.customer ?? ''}"></label>
-  <fieldset>
-    <legend>Lizenzart</legend>
-    <label><input type="radio" name="type" value="instance" ${l?.type !== 'scope' ? 'checked' : ''}> Instanz: voller Umfang</label>
-    <label><input type="radio" name="type" value="scope" ${l?.type === 'scope' ? 'checked' : ''}> Scope: mit Grenzwerten</label>
-  </fieldset>
-  <fieldset class="limits">
+  ${product.type === 'scope' && html`<fieldset class="limits">
     <legend>Grenzwerte</legend>
     ${product.limits.length === 0
       ? html`<p>Für dieses Produkt sind keine Grenzwerte angelegt. <a href="/products/${product.id}">Produkt bearbeiten</a></p>`
       : html`<p class="hint">Leer bedeutet unbegrenzt.</p>
         ${product.limits.map(({ key, label }) => html`<label>${label}
           <input type="number" min="0" name="limit_${key}" value="${l?.limits[key] ?? ''}"></label>`)}`}
-  </fieldset>
+  </fieldset>`}
   <label>Gültig bis einschließlich <input type="date" name="expires_on" value="${l?.expires_on ?? ''}">
     <span class="hint">Leer bedeutet unbefristet.</span></label>
   <label><input type="checkbox" name="check_ip" ${!l || l.check_ip ? 'checked' : ''}> IP-Adresse prüfen
@@ -95,7 +91,7 @@ export const licenseNew = (user: string, product: Product) => layout(`Neue Lizen
   </form>`)
 
 export const licenseEdit = (user: string, l: License, ownIp: string, now: number) => layout(l.customer, user, html`
-  <p>${badge(l, now)} ${l.product.name}</p>
+  <p>${badge(l, now)} ${l.product.name} (${TYPES[l.product.type]})</p>
   <p>Lizenzschlüssel: <code>${l.key}</code></p>
 
   <h2>Instanz</h2>
@@ -133,11 +129,12 @@ export const licenseEdit = (user: string, l: License, ownIp: string, now: number
 export const productList = (user: string, products: Product[], publicKey: string) => layout('Produkte', user, html`
   <p><a class="button" href="/products/new">Produkt anlegen</a></p>
   ${products.length > 0 && html`<div class="scroll"><table>
-    <thead><tr><th>Name</th><th>Kennung</th><th>Grenzwerte</th></tr></thead>
+    <thead><tr><th>Name</th><th>Kennung</th><th>Art</th><th>Grenzwerte</th></tr></thead>
     <tbody>${products.map((p) => html`<tr>
       <td><a href="/products/${p.id}">${p.name}</a></td>
       <td><code>${p.slug}</code></td>
-      <td>${p.limits.map((d) => d.label).join(', ') || '–'}</td>
+      <td>${TYPES[p.type]}</td>
+      <td>${(p.type === 'scope' && p.limits.map((d) => d.label).join(', ')) || '–'}</td>
     </tr>`)}</tbody>
   </table></div>`}
   <h2>Öffentlicher Schlüssel</h2>
@@ -151,7 +148,13 @@ export const productForm = (user: string, p?: Product) => layout(p ? p.name : 'N
       ? html`<p>Kennung: <code>${p.slug}</code></p>`
       : html`<label>Kennung <input name="slug" required pattern="[a-z0-9\\-]{1,50}">
           <span class="hint">Kleinbuchstaben, Ziffern, Bindestriche. Steht fest in deiner Software und lässt sich später nicht ändern.</span></label>`}
-    <label>Grenzwerte <textarea name="limits" rows="5" placeholder="max_customers = Maximale Kunden">${p?.limits.map((d) => `${d.key} = ${d.label}`).join('\n') ?? ''}</textarea>
+    <fieldset>
+      <legend>Lizenzart</legend>
+      <label><input type="radio" name="type" value="instance" ${p?.type !== 'scope' ? 'checked' : ''}> Instanz: voller Umfang</label>
+      <label><input type="radio" name="type" value="scope" ${p?.type === 'scope' ? 'checked' : ''}> Scope: mit Grenzwerten</label>
+      <span class="hint">Gilt für alle Lizenzen dieses Produkts, auch für schon ausgestellte.</span>
+    </fieldset>
+    <label class="limits">Grenzwerte <textarea name="limits" rows="5" placeholder="max_customers = Maximale Kunden">${p?.limits.map((d) => `${d.key} = ${d.label}`).join('\n') ?? ''}</textarea>
       <span class="hint">Einer pro Zeile, zum Beispiel: max_customers = Maximale Kunden</span></label>
     <button>Speichern</button>
   </form>`)

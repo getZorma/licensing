@@ -2,11 +2,11 @@ import { generateKeyPairSync, createPrivateKey, createPublicKey, randomBytes, ty
 import { DatabaseSync } from 'node:sqlite'
 
 export type LimitDef = { key: string; label: string }
-export type Product = { id: number; slug: string; name: string; limits: LimitDef[] }
+export type LicenseType = 'instance' | 'scope'
+export type Product = { id: number; slug: string; name: string; type: LicenseType; limits: LimitDef[] }
 export type Reject = { at: number; ip: string; domain: string; path: string; reasons: string[] }
 export type LicenseInput = {
   customer: string
-  type: 'instance' | 'scope'
   limits: Record<string, number>
   expires_on: string | null
   check_ip: boolean
@@ -24,17 +24,17 @@ export type License = LicenseInput & {
   last_reject: Reject | null
 }
 
-const SELECT = `SELECT l.*, p.slug, p.name, p.limits AS product_limits
+const SELECT = `SELECT l.*, p.slug, p.name, p.type, p.limits AS product_limits
   FROM licenses l JOIN products p ON p.id = l.product_id`
 
-const toProduct = (r: any): Product => ({ id: r.id, slug: r.slug, name: r.name, limits: JSON.parse(r.limits) })
+const toProduct = (r: any): Product => ({ id: r.id, slug: r.slug, name: r.name, type: r.type, limits: JSON.parse(r.limits) })
 const toLicense = (r: any): License => ({
   ...r,
   limits: JSON.parse(r.limits),
   check_ip: !!r.check_ip,
   suspended: !!r.suspended,
   last_reject: r.last_reject && JSON.parse(r.last_reject),
-  product: { id: r.product_id, slug: r.slug, name: r.name, limits: JSON.parse(r.product_limits) },
+  product: { id: r.product_id, slug: r.slug, name: r.name, type: r.type, limits: JSON.parse(r.product_limits) },
 })
 
 export class Store {
@@ -54,6 +54,7 @@ export class Store {
         id INTEGER PRIMARY KEY,
         slug TEXT NOT NULL UNIQUE,
         name TEXT NOT NULL,
+        type TEXT NOT NULL CHECK (type IN ('instance', 'scope')),
         limits TEXT NOT NULL
       ) STRICT;
       CREATE TABLE IF NOT EXISTS licenses (
@@ -61,7 +62,6 @@ export class Store {
         key TEXT NOT NULL UNIQUE,
         product_id INTEGER NOT NULL REFERENCES products(id),
         customer TEXT NOT NULL,
-        type TEXT NOT NULL CHECK (type IN ('instance', 'scope')),
         limits TEXT NOT NULL,
         expires_on TEXT,
         check_ip INTEGER NOT NULL,
@@ -71,6 +71,15 @@ export class Store {
         last_reject TEXT
       ) STRICT;
     `)
+    // The type used to belong to the license. Products from that time become instance products.
+    if (!this.db.prepare("SELECT 1 FROM pragma_table_info('products') WHERE name = 'type'").get()) {
+      this.db.exec(`
+        BEGIN;
+        ALTER TABLE products ADD COLUMN type TEXT NOT NULL DEFAULT 'instance' CHECK (type IN ('instance', 'scope'));
+        ALTER TABLE licenses DROP COLUMN type;
+        COMMIT;
+      `)
+    }
     this.signingKey = createPrivateKey(this.setting('signing_key', () =>
       generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }) as string))
     const jwk = createPublicKey(this.signingKey).export({ format: 'jwk' })
@@ -96,14 +105,15 @@ export class Store {
     return row && toProduct(row)
   }
 
-  createProduct(slug: string, name: string, limits: LimitDef[]) {
-    return Number(this.db.prepare('INSERT INTO products (slug, name, limits) VALUES (?, ?, ?)')
-      .run(slug, name, JSON.stringify(limits)).lastInsertRowid)
+  createProduct(slug: string, name: string, type: LicenseType, limits: LimitDef[]) {
+    return Number(this.db.prepare('INSERT INTO products (slug, name, type, limits) VALUES (?, ?, ?, ?)')
+      .run(slug, name, type, JSON.stringify(limits)).lastInsertRowid)
   }
 
   /** The slug is fixed: shipped software sends it. */
-  updateProduct(id: number, name: string, limits: LimitDef[]) {
-    this.db.prepare('UPDATE products SET name = ?, limits = ? WHERE id = ?').run(name, JSON.stringify(limits), id)
+  updateProduct(id: number, name: string, type: LicenseType, limits: LimitDef[]) {
+    this.db.prepare('UPDATE products SET name = ?, type = ?, limits = ? WHERE id = ?')
+      .run(name, type, JSON.stringify(limits), id)
   }
 
   licenses(): License[] {
@@ -122,14 +132,14 @@ export class Store {
 
   createLicense(productId: number, l: LicenseInput) {
     const key = randomBytes(16).toString('hex').toUpperCase().match(/.{4}/g)!.join('-')
-    return Number(this.db.prepare(`INSERT INTO licenses (key, product_id, customer, type, limits, expires_on, check_ip)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`)
-      .run(key, productId, l.customer, l.type, JSON.stringify(l.limits), l.expires_on, Number(l.check_ip)).lastInsertRowid)
+    return Number(this.db.prepare(`INSERT INTO licenses (key, product_id, customer, limits, expires_on, check_ip)
+      VALUES (?, ?, ?, ?, ?, ?)`)
+      .run(key, productId, l.customer, JSON.stringify(l.limits), l.expires_on, Number(l.check_ip)).lastInsertRowid)
   }
 
   updateLicense(id: number, l: LicenseInput) {
-    this.db.prepare('UPDATE licenses SET customer = ?, type = ?, limits = ?, expires_on = ?, check_ip = ? WHERE id = ?')
-      .run(l.customer, l.type, JSON.stringify(l.limits), l.expires_on, Number(l.check_ip), id)
+    this.db.prepare('UPDATE licenses SET customer = ?, limits = ?, expires_on = ?, check_ip = ? WHERE id = ?')
+      .run(l.customer, JSON.stringify(l.limits), l.expires_on, Number(l.check_ip), id)
   }
 
   setSuspended(id: number, suspended: boolean) {

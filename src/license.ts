@@ -37,10 +37,10 @@ export function checkLicense(store: Store, req: CheckRequest, ip: string, now: n
     status,
     reasons,
     ...(status === 'active' && {
-      type: license!.type,
+      type: license!.product.type,
       expires_at: expiresAt(license!),
       // null = unlimited
-      limits: license!.type === 'scope'
+      limits: license!.product.type === 'scope'
         ? Object.fromEntries(license!.product.limits.map(({ key }) => [key, license!.limits[key] ?? null]))
         : {},
     }),

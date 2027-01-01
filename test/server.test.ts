@@ -1,25 +1,29 @@
 import assert from 'node:assert/strict'
 import { createPublicKey, generateKeyPairSync, verify } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import { sign } from 'hono/jwt'
 import { createApp } from '../src/app.ts'
 import { checkLicense, normalizeDomain, parseRequest } from '../src/license.ts'
-import { Store, type LicenseInput } from '../src/store.ts'
+import { Store, type LicenseInput, type LicenseType } from '../src/store.ts'
 
 const NOW = Date.parse('2027-01-15T12:00:00Z') / 1000
 const IP = '203.0.113.5'
 const req = (key: string, extra = {}) =>
   ({ key, product: 'crm', domain: 'kunde.de', path: '/var/www/crm', nonce: 'n1', ...extra })
 
-function setup(input: Partial<LicenseInput> = {}) {
+function setup(input: Partial<LicenseInput> = {}, type: LicenseType = 'instance') {
   const store = new Store(':memory:')
-  const productId = store.createProduct('crm', 'CRM', [
+  const productId = store.createProduct('crm', 'CRM', type, [
     { key: 'max_customers', label: 'Kunden' }, { key: 'max_staff', label: 'Mitarbeiter' },
   ])
   const id = store.createLicense(productId, {
-    customer: 'ACME', type: 'instance', limits: {}, expires_on: null, check_ip: true, ...input,
+    customer: 'ACME', limits: {}, expires_on: null, check_ip: true, ...input,
   })
   const key = store.license(id)!.key
   const check = (extra = {}, ip = IP, now = NOW) =>
@@ -60,9 +64,37 @@ test('expired, suspended and unknown licenses', () => {
   assert.equal(check({ key: 'nope' }).status, 'invalid')
 })
 
-test('only scope licenses carry limits, empty means unlimited', () => {
-  assert.deepEqual(setup({ type: 'scope', limits: { max_customers: 0 } }).check().limits, { max_customers: 0, max_staff: null })
+test('only scope products carry limits, empty means unlimited', () => {
+  assert.deepEqual(setup({ limits: { max_customers: 0 } }, 'scope').check().limits, { max_customers: 0, max_staff: null })
   assert.deepEqual(setup({ limits: { max_customers: 5 } }).check().limits, {})
+})
+
+test('a database with the type on the license: every product becomes instance', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'zorma-'))
+  t.after(() => rmSync(dir, { recursive: true }))
+  const file = join(dir, 'old.db')
+  const old = new DatabaseSync(file)
+  old.exec(`
+    CREATE TABLE products (id INTEGER PRIMARY KEY, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL, limits TEXT NOT NULL) STRICT;
+    CREATE TABLE licenses (
+      id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, product_id INTEGER NOT NULL REFERENCES products(id),
+      customer TEXT NOT NULL, type TEXT NOT NULL CHECK (type IN ('instance', 'scope')), limits TEXT NOT NULL,
+      expires_on TEXT, check_ip INTEGER NOT NULL, suspended INTEGER NOT NULL DEFAULT 0,
+      ip TEXT, domain TEXT, path TEXT, bound_at INTEGER, last_ok_at INTEGER, last_reject TEXT
+    ) STRICT;
+    INSERT INTO products VALUES (1, 'crm', 'CRM', '[{"key":"max_customers","label":"Kunden"}]');
+    INSERT INTO licenses (key, product_id, customer, type, limits, check_ip, ip, domain, path, bound_at) VALUES
+      ('A', 1, 'ACME', 'scope', '{"max_customers":5}', 1, '${IP}', 'kunde.de', '/var/www/crm', 1);
+  `)
+  old.close()
+  new Store(file).db.close()
+  const store = new Store(file) // the second start must change nothing
+  t.after(() => store.db.close())
+  const check = () => JSON.parse(Buffer.from(checkLicense(store, req('A'), IP, NOW).payload, 'base64').toString())
+  assert.deepEqual([check().status, check().type, check().limits], ['active', 'instance', {}])
+  store.updateProduct(1, 'CRM', 'scope', store.product(1)!.limits)
+  assert.deepEqual(check().limits, { max_customers: 5 }, 'the old limits are kept')
+  store.createLicense(1, { customer: 'Neu', limits: {}, expires_on: null, check_ip: true })
 })
 
 test('answers are signed with the published key', () => {
@@ -136,13 +168,14 @@ test('admin: create a product and a license, then check it over HTTP', async (t)
   const post = (path: string, form: Record<string, string>, origin = 'http://lic.test') =>
     app.request(path, { method: 'POST', body: new URLSearchParams(form), headers: { cookie, origin } })
 
-  const product = { slug: 'crm', name: 'CRM <b>', limits: 'max_customers = Kunden\n' }
+  const product = { slug: 'crm', name: 'CRM <b>', type: 'scope', limits: 'max_customers = Kunden\n' }
   assert.equal((await post('/products', product, 'http://evil.test')).status, 403)
   assert.equal((await post('/products', product)).status, 302)
   assert.equal((await post('/products', product)).status, 400, 'duplicate slug')
   assert.equal((await post('/products', { ...product, slug: 'b', limits: 'Kunden' })).status, 400)
+  assert.equal((await post('/products', { ...product, slug: 'b', type: '' })).status, 400)
 
-  const form = { product: '1', customer: 'ACME', type: 'scope', limit_max_customers: '50', expires_on: '', check_ip: 'on' }
+  const form = { product: '1', customer: 'ACME', limit_max_customers: '50', expires_on: '', check_ip: 'on' }
   assert.equal((await post('/licenses', { ...form, limit_max_customers: '-1' })).status, 400)
   assert.equal((await post('/licenses', { ...form, expires_on: '2027-13-01' })).status, 400)
   const created = await post('/licenses', form)
@@ -161,6 +194,13 @@ test('admin: create a product and a license, then check it over HTTP', async (t)
   assert.match(await get('/licenses/1'), /abweichend: IP/)
   assert.match(await get('/licenses/new?product=1'), /Kunden/)
   assert.match(await get('/products/1'), /max_customers = Kunden/)
+
+  await post('/products/1', { ...product, type: 'instance' })
+  assert.doesNotMatch(await get('/licenses/1'), /limit_max_customers/)
+  await post('/licenses/1', form)
+  await post('/products/1', product)
+  assert.deepEqual(store.license(1)!.limits, { max_customers: 50 }, 'kept while the product was an instance product')
+  assert.match(await get('/licenses/1'), /limit_max_customers/)
 
   await post('/licenses/1', { ...form, limit_max_customers: '', check_ip: '' , customer: 'Neu' })
   assert.deepEqual([store.license(1)!.customer, store.license(1)!.limits], ['Neu', {}])

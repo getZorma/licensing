@@ -6,7 +6,7 @@ import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
 import { auth, type AuthConfig, type Env } from './auth.ts'
 import { checkLicense, parseRequest } from './license.ts'
-import type { LicenseInput, LimitDef, Product, Store } from './store.ts'
+import type { LicenseInput, LicenseType, LimitDef, Product, Store } from './store.ts'
 import * as views from './views.ts'
 
 export type Config = AuthConfig & { trustProxy: boolean }
@@ -74,7 +74,7 @@ export function createApp(store: Store, config: Config) {
   app.get('/licenses/:id', (c) => c.html(views.licenseEdit(c.var.user, license(c), clientIp(c), nowSeconds())))
   app.post('/licenses/:id', async (c) => {
     const l = license(c)
-    store.updateLicense(l.id, parseLicense(await c.req.formData(), l.product))
+    store.updateLicense(l.id, parseLicense(await c.req.formData(), l.product, l.limits))
     return c.redirect(`/licenses/${l.id}`)
   })
   app.post('/licenses/:id/suspend', (c) => {
@@ -100,14 +100,14 @@ export function createApp(store: Store, config: Config) {
     const slug = text(form, 'slug')
     if (!/^[a-z0-9-]{1,50}$/.test(slug)) throw bad('Die Kennung darf nur a–z, 0–9 und Bindestriche enthalten.')
     if (store.products().some((p) => p.slug === slug)) throw bad(`Die Kennung »${slug}« ist schon vergeben.`)
-    store.createProduct(slug, required(form, 'name', 'Name'), parseLimitDefs(text(form, 'limits')))
+    store.createProduct(slug, required(form, 'name', 'Name'), parseType(form), parseLimitDefs(text(form, 'limits')))
     return c.redirect('/products')
   })
   app.get('/products/:id', (c) => c.html(views.productForm(c.var.user, product(c.req.param('id')))))
   app.post('/products/:id', async (c) => {
     const p = product(c.req.param('id'))
     const form = await c.req.formData()
-    store.updateProduct(p.id, required(form, 'name', 'Name'), parseLimitDefs(text(form, 'limits')))
+    store.updateProduct(p.id, required(form, 'name', 'Name'), parseType(form), parseLimitDefs(text(form, 'limits')))
     return c.redirect('/products')
   })
 
@@ -131,20 +131,25 @@ function required(form: FormData, name: string, label: string) {
   return value
 }
 
-function parseLicense(form: FormData, product: Product): LicenseInput {
+function parseType(form: FormData): LicenseType {
   const type = text(form, 'type')
   if (type !== 'instance' && type !== 'scope') throw bad('Bitte eine Lizenzart wählen.')
+  return type
+}
+
+function parseLicense(form: FormData, product: Product, oldLimits: Record<string, number> = {}): LicenseInput {
   const expires = text(form, 'expires_on')
   if (expires && (!/^\d{4}-\d{2}-\d{2}$/.test(expires) || Number.isNaN(Date.parse(expires)))) throw bad('Das Ablaufdatum ist ungültig.')
-  const limits: Record<string, number> = {}
-  for (const { key, label } of product.limits) {
+  // Instance products have no limit fields; keep stored values in case the product switches to scope.
+  const limits: Record<string, number> = product.type === 'scope' ? {} : oldLimits
+  for (const { key, label } of product.type === 'scope' ? product.limits : []) {
     const value = text(form, `limit_${key}`)
     if (!value) continue
     if (!/^\d{1,12}$/.test(value)) throw bad(`»${label}« muss eine ganze Zahl ab 0 sein.`)
     limits[key] = Number(value)
   }
   return {
-    customer: required(form, 'customer', 'Kunde'), type, limits, expires_on: expires || null, check_ip: form.has('check_ip'),
+    customer: required(form, 'customer', 'Kunde'), limits, expires_on: expires || null, check_ip: form.has('check_ip'),
   }
 }
 

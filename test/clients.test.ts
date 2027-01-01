@@ -41,8 +41,8 @@ for (const [name, check, skip] of [['node', viaNode, false], ['php', viaPhp, !do
   test(`${name} client`, { skip }, async (t) => {
     t.mock.method(console, 'error', () => {})
     const store = new Store(':memory:')
-    const productId = store.createProduct('crm', 'CRM', [{ key: 'max_customers', label: 'Kunden' }])
-    const input = { customer: 'ACME', type: 'scope' as const, limits: { max_customers: 3 }, expires_on: null, check_ip: true }
+    const productId = store.createProduct('crm', 'CRM', 'scope', [{ key: 'max_customers', label: 'Kunden' }])
+    const input = { customer: 'ACME', limits: { max_customers: 3 }, expires_on: null, check_ip: true }
     const id = store.createLicense(productId, input)
 
     let mode: 'up' | 'down' | 'forged' = 'up'
