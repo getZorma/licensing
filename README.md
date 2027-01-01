@@ -18,7 +18,7 @@ curl -fsSLO https://raw.githubusercontent.com/getZorma/licensing/main/setup.sh
 bash setup.sh -d /opt/licensing
 ```
 
-Sie fragt nach Adresse, Microsoft-365-Zugang und Port, installiert bei Bedarf Docker und startet den Server. Vor der ersten Änderung zeigt sie alle Schritte zur Bestätigung. Ein weiterer Aufruf bietet Aktualisieren, Einstellungen ändern, Status und Deinstallieren an. `bash setup.sh -h` zeigt alle Optionen.
+Sie fragt nach Adresse, Microsoft-365-Zugang und Port, installiert bei Bedarf Docker und startet den Server. Vor der ersten Änderung zeigt sie alle Schritte zur Bestätigung. Ein weiterer Aufruf bietet Aktualisieren, Einstellungen ändern, Status und Deinstallieren an. Gibt es eine neue Version der `setup.sh`, bietet sie das Update beim Start an. `bash setup.sh -h` zeigt alle Optionen.
 
 Davor gehört ein Reverse-Proxy mit HTTPS, der `X-Forwarded-For` setzt.
 

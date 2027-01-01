@@ -4,6 +4,7 @@
 set -Eeuo pipefail
 
 PROJECT=zorma-licensing
+SETUP_URL=https://raw.githubusercontent.com/getZorma/licensing/main/setup.sh
 VARS=(BASE_URL M365_TENANT_ID M365_CLIENT_ID M365_CLIENT_SECRET M365_SECURITY_GROUP BIND_ADDRESS PORT TRUST_PROXY IMAGE)
 
 DIR=$PWD
@@ -91,6 +92,9 @@ Installiert den Zorma-Lizenzserver oder verwaltet eine vorhandene Installation.
   --yes      ohne Fragen; Werte kommen aus Umgebungsvariablen oder den Vorgaben.
              Eine vorhandene Installation wird aktualisiert, ihre Werte bleiben.
   -h         diese Hilfe
+
+Das Script bietet beim Start eine neue Version von sich selbst an. Mit --yes
+übernimmt es sie ohne Nachfrage.
 
 Beispiele:
   ./setup.sh -d /opt/licensing
@@ -440,6 +444,50 @@ check_other_install() {
   fi
 }
 
+# ---------------------------------------------------------------- Selbst-Update
+
+# Ersetzt das Script durch die veröffentlichte Version und startet sie mit denselben Argumenten.
+self_update() {
+  local self temp
+  # Über eine Pipe gibt es keine Datei, in einem Git-Klon aktualisiert git.
+  if [[ -n ${SETUP_UPDATED-} || ! -f ${BASH_SOURCE[0]-} ]]; then return; fi
+  self=$(realpath -- "${BASH_SOURCE[0]}")
+  if [[ -e ${self%/*}/.git ]]; then return; fi
+
+  step 'Neue Version des Scripts suchen'
+  temp=$(mktemp)
+  TEMP_FILES+=("$temp")
+  if ! curl -fsSL --max-time 15 -o "$temp" "$SETUP_URL" 2>/dev/null &&
+    ! wget -q -T 15 -O "$temp" "$SETUP_URL" 2>/dev/null; then
+    warn 'Die Suche ist fehlgeschlagen, es geht mit dieser Version weiter.'
+    return
+  fi
+  if cmp -s -- "$temp" "$self"; then
+    ok 'Das Script ist aktuell'
+    return
+  fi
+  # Fängt Fehlerseiten und abgebrochene Downloads ab.
+  if ! grep -qx "PROJECT=$PROJECT" "$temp" || [[ $(tail -n 1 "$temp") != 'main "$@"' ]] || ! bash -n "$temp" 2>/dev/null; then
+    warn 'Der Download ist unvollständig, es geht mit dieser Version weiter.'
+    return
+  fi
+  if $DRY_RUN; then
+    info 'Es gibt eine neue Version. Der Probelauf nutzt die vorhandene.'
+    return
+  fi
+  if ! $YES && ! confirm 'Es gibt eine neue Version. Übernehmen?' j; then return; fi
+
+  # Erst im selben Ordner ablegen, damit das Ersetzen in einem Zug geschieht.
+  if ! { cp -p -- "$self" "$self.new" && cat -- "$temp" >"$self.new" && mv -f -- "$self.new" "$self"; } 2>/dev/null; then
+    rm -f -- "$self.new" 2>/dev/null || true
+    warn "$self lässt sich nicht ersetzen, es geht mit dieser Version weiter."
+    return
+  fi
+  ok 'Script aktualisiert, es startet neu'
+  rm -f -- "$temp"
+  SETUP_UPDATED=1 exec bash "$self" "$@"
+}
+
 # ---------------------------------------------------------------- Abläufe
 
 summary() {
@@ -553,7 +601,7 @@ menu() {
 }
 
 main() {
-  local name file ours=false
+  local name file ours=false args=("$@")
   while (($#)); do
     case $1 in
       -d)
@@ -570,6 +618,7 @@ main() {
   if ! $YES && ! { : </dev/tty; } 2>/dev/null; then
     die 'Es gibt kein Terminal für die Fragen.' 'Starte das Script in einem Terminal oder mit --yes.'
   fi
+  self_update "${args[@]}"
   DIR=$(realpath -m -- "$DIR")
 
   # Vorgaben, dann Umgebungsvariablen, dann die vorhandene Installation.
