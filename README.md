@@ -133,7 +133,7 @@ BASE_URL=http://localhost:8080 M365_TENANT_ID=… M365_CLIENT_ID=… M365_CLIENT
 
 ## Lizenz
 
-Copyright © 2027 Zorma
+Copyright © 2027 IT-Solutions Robin Wolff (Zorma)
 
 - **Server und alles Übrige:** [AGPL-3.0-only](LICENSE). Wer eine veränderte Fassung anderen über das Netz anbietet, muss ihren Quellcode offenlegen.
 - **Clients in `clients/`:** [MIT](clients/LICENSE). Du darfst sie auch in nicht offene Software einbauen, der Hinweis am Dateianfang muss bleiben.
