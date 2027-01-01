@@ -1,4 +1,6 @@
+import { join } from 'node:path'
 import { getConnInfo } from '@hono/node-server/conninfo'
+import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { csrf } from 'hono/csrf'
@@ -29,13 +31,17 @@ export function createApp(store: Store, config: Config) {
     referrerPolicy: 'same-origin',
     strictTransportSecurity: false, // belongs to the proxy that terminates TLS
     contentSecurityPolicy: {
-      defaultSrc: ["'none'"], styleSrc: ["'self'"], formAction: ["'self'"], frameAncestors: ["'none'"], baseUri: ["'none'"],
+      defaultSrc: ["'none'"], styleSrc: ["'self'"], fontSrc: ["'self'"], imgSrc: ["'self'"],
+      formAction: ["'self'"], frameAncestors: ["'none'"], baseUri: ["'none'"],
     },
   }))
   app.use(bodyLimit({ maxSize: 64 * 1024 }))
 
   app.get('/healthz', (c) => c.text('ok'))
-  app.get('/style.css', (c) => c.body(views.css, 200, { 'content-type': 'text/css; charset=utf-8' }))
+  app.get('/assets/*', serveStatic({
+    root: join(import.meta.dirname, '..'),
+    onFound: (path, c) => c.header('cache-control', path.endsWith('.woff2') ? 'max-age=31536000, immutable' : 'no-cache'),
+  }))
 
   app.post('/api/v1/check', async (c) => {
     const req = parseRequest(await c.req.json().catch(() => null))

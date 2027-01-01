@@ -189,6 +189,11 @@ test('admin: create a product and a license, then check it over HTTP', async (t)
   assert.equal(store.license(1)!.ip, IP, 'a forged X-Forwarded-For entry is ignored')
   await check('9.9.9.9')
 
+  for (const file of ['style.css', 'icon.svg', 'fonts/next-latin.woff2', 'fonts/mono-latin.woff2']) {
+    assert.equal((await app.request(`/assets/${file}`)).status, 200, `${file} loads without a session`)
+  }
+  assert.notEqual((await app.request('/assets/..%2fpackage.json')).status, 200)
+
   const get = async (path: string) => (await app.request(path, { headers: { cookie, 'x-forwarded-for': IP } })).text()
   assert.match(await get('/'), /CRM &lt;b&gt;/)
   assert.match(await get('/licenses/1'), /abweichend: IP/)

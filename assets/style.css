@@ -1,0 +1,157 @@
+/* Atkinson Hyperlegible keeps 0/O and 1/l/I apart, which matters for license keys and paths. */
+@font-face { font-family: "Atkinson Next"; src: url(fonts/next-latin.woff2) format("woff2"); font-weight: 200 800; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "Atkinson Next"; src: url(fonts/next-latin-ext.woff2) format("woff2"); font-weight: 200 800; font-display: swap;
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F, U+1EF2-1EFF; }
+@font-face { font-family: "Atkinson Mono"; src: url(fonts/mono-latin.woff2) format("woff2"); font-weight: 200 800; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "Atkinson Mono"; src: url(fonts/mono-latin-ext.woff2) format("woff2"); font-weight: 200 800; font-display: swap;
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F, U+1EF2-1EFF; }
+
+:root {
+  color-scheme: light dark;
+  --amber: #f2a32c;
+  --petrol: #0f2f38;
+  --on-amber: #13282f;
+  --bar: light-dark(#0f2f38, #1c1f20);
+  --ink: light-dark(#171d1f, #ededed);
+  --muted: light-dark(#566063, #a3aaac);
+  --page: light-dark(#fff, #141617);
+  --soft: light-dark(#f3f5f5, #1c1f20);
+  --line: color-mix(in srgb, var(--ink) 12%, transparent);
+  --edge: light-dark(#7b8588, #788083);
+  --bad: light-dark(#a92a1c, #f0958a);
+  --ok: light-dark(#17693f, #79c99f);
+  --action: light-dark(#0f2f38, #ededed);
+  --on-action: light-dark(#fff, #141617);
+  --focus: light-dark(#0b6f8a, #ffd28a);
+  --mono: "Atkinson Mono", ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; font: 1rem/1.5 "Atkinson Next", system-ui, sans-serif; color: var(--ink); background: var(--page); }
+h1, h2, p, dl, dd { margin: 0; }
+h1 { font-size: 2rem; line-height: 1.15; font-weight: 500; letter-spacing: -.01em; text-wrap: balance; overflow-wrap: anywhere; }
+h2 { font-size: 1.25rem; line-height: 1.25; font-weight: 500; }
+a { color: inherit; text-decoration-color: var(--edge); text-underline-offset: .2em; }
+a:hover { text-decoration-color: currentcolor; }
+code { font: .9375em/1.5 var(--mono); overflow-wrap: anywhere; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Top bar */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 2rem; padding: .75rem max(clamp(1rem, 4vw, 3rem), 50vw - 35rem); color: #ededed; background: var(--bar); --focus: #ffd28a; }
+.brand { display: flex; align-items: center; gap: .5rem; font-weight: 500; text-decoration: none; }
+.bar nav { display: flex; gap: .25rem; }
+.bar nav a { padding: .25rem .75rem; border-radius: 8px; text-decoration: none; }
+.bar nav a:hover { background: #ffffff1f; }
+.bar nav a[aria-current] { background: #ffffff26; }
+.bar form { display: flex; align-items: center; gap: 1rem; margin-left: auto; font-size: .875rem; }
+.bar form span { overflow-wrap: anywhere; }
+.bar button { padding: .25rem .75rem; color: inherit; background: none; border-color: #ffffff4d; }
+.bar button:hover { background: #ffffff1f; }
+
+main { max-width: 76rem; margin: 0 auto; padding: 2.5rem clamp(1rem, 4vw, 3rem) 5rem; }
+.head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 2rem; }
+.pick { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.back { display: inline-block; margin-bottom: 1rem; color: var(--muted); }
+.lead { max-width: 60ch; color: var(--muted); }
+.stack { display: grid; gap: 1.5rem; }
+.tight { gap: 1rem; }
+.group { padding-top: 2rem; }
+.narrow { max-width: 38rem; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); gap: 3rem clamp(2rem, 5vw, 4rem); align-items: start; margin-top: 2.5rem; }
+.panel { padding: 1.5rem; background: var(--soft); border-radius: 12px; }
+
+/* The license as a plate: amber while it is valid, outlined until activated, grey once it is out of force */
+.plate { display: grid; gap: 1.5rem 2rem; grid-template-columns: 1fr auto; padding: clamp(1.25rem, 3vw, 2rem); border: 2px solid var(--amber); border-radius: 16px; }
+.plate.ok { color: var(--on-amber); background: var(--amber); --focus: var(--on-amber); }
+.plate.bad { background: var(--soft); border-color: var(--edge); }
+.plate h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.05; letter-spacing: -.02em; }
+.plate .state { align-self: start; }
+.plate.ok .state { color: inherit; }
+.plate .key { grid-column: 1 / -1; display: block; font-size: clamp(1rem, 2.5vw, 1.75rem); font-weight: 500; line-height: 1.3; user-select: all; }
+.facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .75rem 3rem; }
+.facts dd { font-weight: 500; }
+
+/* State: the shape of the mark differs as well as its color */
+.state { display: inline-flex; align-items: center; gap: .5rem; font-weight: 500; white-space: nowrap; color: var(--muted); }
+.state::before { content: ""; width: .625em; height: .625em; border: 2px solid currentcolor; border-radius: 50%; }
+.state.ok { color: var(--ok); }
+.state.ok::before { background: currentcolor; }
+.state.bad { color: var(--bad); }
+.state.bad::before { background: currentcolor; border-radius: 0; }
+
+table, .facts { font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .75rem 1.5rem .75rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+thead th { padding-block: .5rem; color: var(--muted); font-size: .875rem; font-weight: 500; border-bottom: 1px solid var(--edge); }
+th:last-child, td:last-child { padding-right: 0; }
+.list tbody tr { position: relative; }
+.list tbody tr:hover { background: var(--soft); box-shadow: -.75rem 0 var(--soft), .75rem 0 var(--soft); }
+.list tbody a { font-weight: 500; }
+.list tbody a::after { content: ""; position: absolute; inset: 0; }
+.sub { display: block; color: var(--muted); font-size: .875rem; }
+.binding tbody th { width: 6rem; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.binding thead td { border-bottom: 1px solid var(--edge); }
+.binding .off td:last-child { color: var(--bad); font-weight: 500; }
+
+label { display: block; font-weight: 500; }
+.hint { display: block; color: var(--muted); font-size: .875rem; font-weight: 400; }
+label > .hint { margin-top: .25rem; }
+input:not([type=radio], [type=checkbox]), select, textarea { display: block; width: 100%; min-height: 2.75rem; margin-top: .25rem; padding: .5rem .75rem; font: inherit; font-weight: 400; color: inherit; background: var(--page); border: 1px solid var(--edge); border-radius: 8px; }
+textarea, input[name=slug] { font-family: var(--mono); }
+.pick select { min-width: 14rem; }
+input[type=radio], input[type=checkbox] { width: 1rem; height: 1rem; margin: .25rem 0 0; accent-color: var(--action); }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0; font-weight: 500; }
+.fields { display: grid; gap: 1rem; margin-top: .75rem; }
+.check { display: grid; grid-template-columns: auto 1fr; column-gap: .75rem; }
+.check .hint { grid-column: 2; margin: 0; }
+.choice { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin: .5rem 0; }
+.choice label { padding: 1rem; border: 1px solid var(--edge); border-radius: 12px; cursor: pointer; }
+.choice label:has(:checked) { border-color: var(--action); box-shadow: inset 0 0 0 2px var(--action); }
+form:has([value=instance]:checked) .limits { display: none; }
+
+button, .button { display: inline-block; min-height: 2.75rem; padding: .5rem 1.25rem; font: inherit; font-weight: 500; line-height: 1.5; text-decoration: none; cursor: pointer; color: var(--on-action); background: var(--action); border: 1px solid transparent; border-radius: 8px; transition: color .15s, background-color .15s; }
+button:hover, .button:hover { background: color-mix(in srgb, var(--action) 86%, var(--edge)); }
+button.plain { color: inherit; background: none; border-color: var(--edge); }
+button.plain:hover { background: var(--soft); }
+button.danger { color: var(--bad); background: none; border-color: currentcolor; }
+button.danger:hover { color: var(--page); background: var(--bad); }
+.stack > button { justify-self: start; }
+.bar button { min-height: 2.25rem; }
+
+.error { padding: 1rem 1.25rem; color: var(--bad); border: 1px solid currentcolor; border-radius: 8px; font-weight: 500; }
+.publickey { display: block; max-width: max-content; margin-top: 1rem; padding: 1rem 1.25rem; background: var(--soft); border-radius: 12px; user-select: all; }
+.spaced { margin-top: 4rem; }
+
+/* Login and errors */
+.gate { display: grid; min-height: 100vh; align-content: center; background: var(--bar); }
+.gate main { width: 100%; max-width: 40rem; padding-block: 2rem; }
+.gate .card { display: grid; gap: 1.5rem; justify-items: start; padding: clamp(1.5rem, 6vw, 3.5rem); color: var(--on-amber); background: var(--amber); border-radius: 16px; --focus: var(--on-amber); }
+.gate.failed .card { color: var(--ink); background: var(--page); --focus: light-dark(#0b6f8a, #ffd28a); }
+.gate h1 { font-size: clamp(2rem, 8vw, 3rem); line-height: 1.05; letter-spacing: -.02em; }
+.gate:not(.failed) .button { color: #fff; background: var(--petrol); }
+.gate:not(.failed) .button:hover { background: #1d4a57; }
+.gate:not(.failed) .error { color: #7c1409; background: #fff; border: 0; }
+
+@media (max-width: 60rem) {
+  .split { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 44rem) {
+  h1 { font-size: 1.75rem; }
+  .bar form { width: 100%; margin: 0; justify-content: space-between; }
+  .plate { grid-template-columns: 1fr; }
+  .plate .state { order: -1; }
+  .choice { grid-template-columns: 1fr; }
+  .pick, .pick label, .pick select { width: 100%; }
+  .list, .list tbody, .list tr, .list td { display: block; }
+  .list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .list tr { padding: 1rem 0; border-bottom: 1px solid var(--line); }
+  .list td { padding: .125rem 0; border: 0; }
+  .list td[data-label] { display: grid; grid-template-columns: 8.5rem 1fr; }
+  .list td[data-label]::before { content: attr(data-label); color: var(--muted); }
+  .binding th, .binding td { padding-right: .75rem; }
+  .binding tbody th { width: 4.5rem; }
+  .binding code { font-size: .8125rem; }
+}

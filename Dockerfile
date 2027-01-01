@@ -8,6 +8,7 @@ ENV NODE_ENV=production PORT=8080 DATA_DIR=/data
 WORKDIR /app
 COPY --from=deps /app/node_modules node_modules
 COPY package.json LICENSE ./
+COPY assets assets
 COPY src src
 RUN mkdir -m 700 /data && chown node:node /data
 USER node
