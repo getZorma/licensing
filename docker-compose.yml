@@ -1,0 +1,22 @@
+name: zorma-licensing
+
+services:
+  app:
+    image: ${IMAGE:-ghcr.io/getzorma/licensing:latest}
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8080}:8080"
+    environment:
+      BASE_URL: ${BASE_URL:?Bitte BASE_URL in der .env setzen}
+      M365_TENANT_ID: ${M365_TENANT_ID:?Bitte M365_TENANT_ID in der .env setzen}
+      M365_CLIENT_ID: ${M365_CLIENT_ID:?Bitte M365_CLIENT_ID in der .env setzen}
+      M365_CLIENT_SECRET: ${M365_CLIENT_SECRET:?Bitte M365_CLIENT_SECRET in der .env setzen}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+    volumes:
+      - data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  data:
