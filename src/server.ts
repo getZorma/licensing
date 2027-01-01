@@ -18,6 +18,7 @@ const config = {
   tenantId: env('M365_TENANT_ID'),
   clientId: env('M365_CLIENT_ID'),
   clientSecret: env('M365_CLIENT_SECRET'),
+  securityGroup: env('M365_SECURITY_GROUP'),
   trustProxy: process.env.TRUST_PROXY === 'true',
 }
 const dataDir = process.env.DATA_DIR ?? 'data'

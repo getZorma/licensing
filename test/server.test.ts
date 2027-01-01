@@ -95,14 +95,14 @@ async function webSetup(t: TestContext) {
   const authority = `http://localhost:${(idp.address() as AddressInfo).port}`
   const store = new Store(':memory:')
   const app = createApp(store, {
-    baseUrl: 'http://lic.test', tenantId: 'tenant', clientId: 'client', clientSecret: 's', authority, trustProxy: true,
+    baseUrl: 'http://lic.test', tenantId: 'tenant', clientId: 'client', clientSecret: 's', securityGroup: 'ABC-group', authority, trustProxy: true,
   })
   const login = async (extra: Record<string, unknown> = {}) => {
     const start = await app.request('/auth/login')
     const params = new URL(start.headers.get('location')!).searchParams
     Object.assign(claims, {
       iss: `${authority}/tenant/v2.0`, aud: 'client', exp: Date.now() / 1000 + 60, nonce: params.get('nonce'),
-      roles: ['Admin'], preferred_username: 'admin@zorma.test', ...extra,
+      groups: ['other', 'abc-group'], preferred_username: 'admin@zorma.test', ...extra,
     })
     const loginCookie = start.headers.get('set-cookie')!.split(';')[0]!
     const res = await app.request(`/auth/callback?code=c&state=${params.get('state')}`, { headers: { cookie: loginCookie } })
@@ -112,11 +112,12 @@ async function webSetup(t: TestContext) {
   return { app, store, login }
 }
 
-test('login: only accounts with the Admin role get a session', async (t) => {
+test('login: only members of the security group get a session', async (t) => {
   const { app, login } = await webSetup(t)
   t.mock.method(console, 'error', () => {})
   assert.equal((await app.request('/')).status, 401)
-  assert.equal((await login({ roles: undefined })).res.status, 403)
+  assert.equal((await login({ groups: undefined })).res.status, 403)
+  assert.equal((await login({ groups: ['other'] })).res.status, 403)
   assert.equal((await login({ nonce: 'other' })).res.status, 502)
   assert.equal((await login({ aud: 'other' })).res.status, 502)
   assert.equal((await login({ iss: 'https://evil' })).res.status, 502)

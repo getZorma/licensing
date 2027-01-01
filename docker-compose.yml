@@ -11,6 +11,7 @@ services:
       M365_TENANT_ID: ${M365_TENANT_ID:?Bitte M365_TENANT_ID in der .env setzen}
       M365_CLIENT_ID: ${M365_CLIENT_ID:?Bitte M365_CLIENT_ID in der .env setzen}
       M365_CLIENT_SECRET: ${M365_CLIENT_SECRET:?Bitte M365_CLIENT_SECRET in der .env setzen}
+      M365_SECURITY_GROUP: ${M365_SECURITY_GROUP:?Bitte M365_SECURITY_GROUP in der .env setzen}
       TRUST_PROXY: ${TRUST_PROXY:-true}
     volumes:
       - data:/data

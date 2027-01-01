@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 
 PROJECT=zorma-licensing
-VARS=(BASE_URL M365_TENANT_ID M365_CLIENT_ID M365_CLIENT_SECRET BIND_ADDRESS PORT TRUST_PROXY IMAGE)
+VARS=(BASE_URL M365_TENANT_ID M365_CLIENT_ID M365_CLIENT_SECRET M365_SECURITY_GROUP BIND_ADDRESS PORT TRUST_PROXY IMAGE)
 
 DIR=$PWD
 YES=false
@@ -32,6 +32,7 @@ services:
       M365_TENANT_ID: ${M365_TENANT_ID:?Bitte M365_TENANT_ID in der .env setzen}
       M365_CLIENT_ID: ${M365_CLIENT_ID:?Bitte M365_CLIENT_ID in der .env setzen}
       M365_CLIENT_SECRET: ${M365_CLIENT_SECRET:?Bitte M365_CLIENT_SECRET in der .env setzen}
+      M365_SECURITY_GROUP: ${M365_SECURITY_GROUP:?Bitte M365_SECURITY_GROUP in der .env setzen}
       TRUST_PROXY: ${TRUST_PROXY:-true}
     volumes:
       - data:/data
@@ -59,6 +60,9 @@ M365_CLIENT_ID=
 # Pflicht, geheim: Clientschlüssel, in Entra unter »Zertifikate & Geheimnisse« erzeugen.
 # In einfache Anführungszeichen setzen, wenn er Sonderzeichen enthält.
 M365_CLIENT_SECRET=
+
+# Pflicht: Objekt-ID der Sicherheitsgruppe in Entra, deren Mitglieder Admins sind
+M365_SECURITY_GROUP=
 
 # Optional: 127.0.0.1 = nur für einen Reverse-Proxy auf diesem Server, 0.0.0.0 = von außen.
 # Docker öffnet Ports an der Firewall ufw vorbei.
@@ -91,10 +95,10 @@ Installiert den Zorma-Lizenzserver oder verwaltet eine vorhandene Installation.
 Beispiele:
   ./setup.sh -d /opt/licensing
   BASE_URL=https://lizenz.example.de M365_TENANT_ID=… M365_CLIENT_ID=… \
-    M365_CLIENT_SECRET=… ./setup.sh --yes
+    M365_CLIENT_SECRET=… M365_SECURITY_GROUP=… ./setup.sh --yes
 
 Umgebungsvariablen: BASE_URL, M365_TENANT_ID, M365_CLIENT_ID, M365_CLIENT_SECRET,
-  BIND_ADDRESS, PORT, TRUST_PROXY, IMAGE
+  M365_SECURITY_GROUP, BIND_ADDRESS, PORT, TRUST_PROXY, IMAGE
 EOF
 }
 
@@ -167,7 +171,7 @@ check() {
     BASE_URL)
       [[ $value =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ || $value =~ ^http://localhost(:[0-9]{1,5})?$ ]] ||
         { echo 'Erwartet wird eine Adresse wie https://lizenz.example.de, ohne Pfad. Microsoft verlangt https.'; return 1; } ;;
-    M365_TENANT_ID | M365_CLIENT_ID)
+    M365_TENANT_ID | M365_CLIENT_ID | M365_SECURITY_GROUP)
       [[ $value =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]] ||
         { echo 'Erwartet wird eine ID wie 1b4e28ba-2fa1-11d2-883f-0016d3cca427.'; return 1; } ;;
     M365_CLIENT_SECRET)
@@ -217,6 +221,7 @@ ask_var() {
     M365_TENANT_ID) ask "$1" 'Verzeichnis-ID (Mandant) aus der App-Registrierung in Microsoft Entra.' 'Mandanten-ID' ;;
     M365_CLIENT_ID) ask "$1" 'Anwendungs-ID (Client) aus derselben App-Registrierung.' 'Client-ID' ;;
     M365_CLIENT_SECRET) ask "$1" 'Geheimer Clientschlüssel (der Wert, nicht die Geheimnis-ID). Die Eingabe bleibt unsichtbar.' 'Clientschlüssel' secret ;;
+    M365_SECURITY_GROUP) ask "$1" 'Objekt-ID der Sicherheitsgruppe in Entra, deren Mitglieder Admins sind.' 'Gruppen-ID' ;;
     BIND_ADDRESS)
       printf '\n  Läuft der Reverse-Proxy auf diesem Server, muss der Lizenzserver nur lokal erreichbar sein.\n' >/dev/tty
       if confirm 'Nur lokal erreichbar machen (127.0.0.1)?' "$([[ ${VAL[$1]} == 0.0.0.0 ]] && echo n || echo j)"; then

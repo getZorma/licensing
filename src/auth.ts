@@ -9,12 +9,13 @@ export type AuthConfig = {
   tenantId: string
   clientId: string
   clientSecret: string
+  /** Object ID of the Entra security group whose members are admins. */
+  securityGroup: string
   /** Only tests set this. */
   authority?: string
 }
 export type Env = { Variables: { user: string } }
 
-const ROLE = 'Admin'
 const SESSION_SECONDS = 8 * 3600
 const random = () => randomBytes(32).toString('base64url')
 
@@ -96,8 +97,10 @@ export function auth(config: AuthConfig, secret: string) {
       console.error('M365 login:', e instanceof Error ? e.message : e)
       return c.html(loginPage('Microsoft hat die Anmeldung nicht bestätigt. Details stehen im Server-Log.'), 502)
     }
-    if (!Array.isArray(claims.roles) || !claims.roles.includes(ROLE)) {
-      return c.html(loginPage(`Dein Konto hat in Microsoft Entra nicht die App-Rolle »${ROLE}«.`), 403)
+    if (!Array.isArray(claims.groups) || !claims.groups.includes(config.securityGroup.toLowerCase())) {
+      // Microsoft leaves the list out if it is not configured, or replaces it with a link above 200 groups.
+      if (!claims.groups) console.error('M365 login: no group list in the ID token, see "Microsoft 365 einrichten" in README.md')
+      return c.html(loginPage('Dein Konto ist nicht in der Sicherheitsgruppe, die Zugriff auf den Lizenzserver hat.'), 403)
     }
     await setToken(c, 'session', SESSION_SECONDS, { user: String(claims.preferred_username ?? claims.sub) })
     return c.redirect('/')

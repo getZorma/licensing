@@ -44,10 +44,12 @@ Im [Entra Admin Center](https://entra.microsoft.com) unter »App-Registrierungen
 
 1. Neue Registrierung, nur Konten in diesem Organisationsverzeichnis, Umleitungs-URI vom Typ »Web«: `<BASE_URL>/auth/callback`
 2. Unter »Zertifikate & Geheimnisse« einen geheimen Clientschlüssel anlegen.
-3. Unter »App-Rollen« eine Rolle für Benutzer mit dem Wert `Admin` anlegen.
-4. Unter »Unternehmensanwendungen« die App öffnen und den Admins diese Rolle zuweisen.
+3. Unter »Tokenkonfiguration« den Gruppenanspruch hinzufügen: »Sicherheitsgruppen«, für das ID-Token mit »Gruppen-ID«.
+4. Unter »Gruppen« eine Sicherheitsgruppe für die Admins anlegen und ihre Objekt-ID als `M365_SECURITY_GROUP` eintragen.
 
-Ohne die Rolle kommt niemand hinein. Wird sie entzogen, endet der Zugang spätestens nach 8 Stunden.
+Nur Mitglieder dieser Gruppe kommen hinein. Wird jemand entfernt, endet der Zugang spätestens nach 8 Stunden.
+
+Ist ein Konto in mehr als 200 Gruppen, lässt Microsoft die Gruppenliste weg und die Anmeldung wird abgelehnt. Dann beim Gruppenanspruch »Der Anwendung zugewiesene Gruppen« wählen und die Gruppe unter »Unternehmensanwendungen« der App zuweisen (braucht Entra ID P1).
 
 ## Clients
 
@@ -124,7 +126,7 @@ Braucht Node.js 26, für den PHP-Test auch Docker.
 npm ci
 npm run typecheck
 npm test
-BASE_URL=http://localhost:8080 M365_TENANT_ID=… M365_CLIENT_ID=… M365_CLIENT_SECRET=… npm start
+BASE_URL=http://localhost:8080 M365_TENANT_ID=… M365_CLIENT_ID=… M365_CLIENT_SECRET=… M365_SECURITY_GROUP=… npm start
 ```
 
 `PORT` (Vorgabe `8080`) und `DATA_DIR` (Vorgabe `data`) lassen sich ebenfalls setzen. `TRUST_PROXY` ist ohne Docker aus.
