@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 /**
  * Zorma license client for PHP 8.1+ (extensions: curl, sodium).
+ * Copyright (c) 2027 Zorma, SPDX-License-Identifier: MIT (https://opensource.org/license/mit)
  * Copy this file into your project. Usage: see README.md of zorma-licensing.
  */
 final class ZormaLicense

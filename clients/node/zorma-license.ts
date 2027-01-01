@@ -1,5 +1,6 @@
 /**
  * Zorma license client for Node.js and Next.js (Node runtime only, not Edge, not the browser).
+ * Copyright (c) 2027 Zorma, SPDX-License-Identifier: MIT (https://opensource.org/license/mit)
  * Copy this file into your project. Usage: see README.md of zorma-licensing.
  */
 import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto'
